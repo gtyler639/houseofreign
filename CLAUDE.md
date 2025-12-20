@@ -4,10 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-House of Reign is a subscription-based notification system for a fashion brand's upcoming product drop. The application consists of:
-- **Frontend**: Vanilla HTML/CSS/JS countdown landing page with email/SMS subscription form
-- **Backend**: Express.js API server with SQLite database
-- **SMS Integration**: Twilio for SMS notifications and opt-in/opt-out management
+House of Reign is a phone-based subscription notification system for a fashion brand's upcoming product drop. The application consists of:
+- **Frontend**: Serverless vanilla HTML/CSS/JS countdown landing page with phone number subscription form
+- **Telegram Integration**: Frontend sends phone numbers directly to Telegram bot for admin notifications
+- **Backend** (optional/legacy): Express.js API server with SQLite database and Twilio SMS integration
 
 ## Development Commands
 
@@ -49,6 +49,8 @@ cp env.example .env
 - `TWILIO_ACCOUNT_SID` - Twilio account identifier
 - `TWILIO_AUTH_TOKEN` - Twilio authentication token
 - `TWILIO_FROM_NUMBER` - Twilio phone number for SMS (E.164 format: +1234567890)
+- `TELEGRAM_BOT_TOKEN` - Telegram bot token from BotFather
+- `TELEGRAM_CHAT_ID` - Your Telegram chat ID to receive notifications
 
 **Optional:**
 - `TWILIO_MESSAGING_SERVICE_SID` - Use Messaging Service instead of individual number
@@ -56,11 +58,13 @@ cp env.example .env
 
 ## Architecture
 
-### Request Flow
-1. User submits form (email and/or phone) → `script.js` handles validation
-2. POST to `/api/subscribe` → `server.js` validates and stores in SQLite
-3. If phone provided → Twilio SMS confirmation sent with opt-out instructions
+### Request Flow (Serverless)
+1. User submits phone number → `script.js` validates (10 digits required)
+2. Frontend sends POST directly to Telegram Bot API with phone number
+3. Telegram delivers message to configured chat ID
 4. Success response → UI shows confirmation message
+
+**Note**: Bot token and chat ID are hardcoded in `script.js` for serverless deployment. This is intentionally public for this use case.
 
 ### Database Schema
 ```sql
@@ -99,9 +103,9 @@ subscribers (
 
 ## Key Files
 
-- `server.js` - Express backend with all API endpoints and database logic
-- `index.html` - Landing page with countdown timer and subscription form
-- `script.js` - Frontend classes: CountdownTimer, SubscriptionForm, SmoothAnimations
+- `server.js` - Express backend with API endpoints, database logic, and Telegram notification function
+- `index.html` - Landing page with countdown timer and phone subscription form
+- `script.js` - Frontend classes: CountdownTimer, SubscriptionForm (phone-only), SmoothAnimations
 - `styles.css` - Custom styling (not analyzed in detail)
 
 ## API Endpoints
@@ -109,9 +113,9 @@ subscribers (
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
 | `/api/health` | GET | Health check (status, timestamp, uptime) |
-| `/api/subscribe` | POST | Create subscriber (email and/or phone required) |
+| `/api/subscribe` | POST | Create subscriber (phone number required) |
 | `/api/subscribers/count` | GET | Get active subscriber count |
-| `/api/unsubscribe` | POST | Deactivate email subscription |
+| `/api/unsubscribe` | POST | Deactivate email subscription (legacy) |
 | `/api/sms/inbound` | POST | Twilio webhook for SMS replies (STOP/START/HELP) |
 | `/api/sms/status` | POST | Twilio delivery status callback (logs only) |
 
@@ -142,6 +146,12 @@ See `DEPLOYMENT.md` for complete DigitalOcean VPS deployment instructions includ
 - HELP reply: `server.js:298` (help text)
 - START reply: `server.js:313` (resubscribe confirmation)
 
+### Telegram Configuration (Serverless)
+- Bot token and chat ID hardcoded in `script.js:140-141`
+- Message format in `script.js:142`
+- Sends directly to Telegram API from browser
+- To update credentials: modify `botToken` and `chatId` constants in `submitToAPI()` method
+
 ### Countdown Timer Target
-- Hardcoded in `script.js:231`: `const targetISO = '2025-12-04T00:00:00-05:00'`
+- Hardcoded in `script.js:231`: `const targetISO = '2026-01-20T00:00:00-05:00'`
 - Change date for new product drops

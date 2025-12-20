@@ -63,7 +63,6 @@ class SubscriptionForm {
     this.form = document.getElementById('subscriptionForm');
     if (!this.form) return;
 
-    this.emailInput = document.getElementById('email');
     this.phoneInput = document.getElementById('phone');
 
     this.liveRegion = document.createElement('div');
@@ -85,11 +84,6 @@ class SubscriptionForm {
     }
   }
 
-  validateEmail(email) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return !!email && emailRegex.test(email);
-  }
-
   showMessage(message, isError = false) {
     this.liveRegion.textContent = message;
     this.liveRegion.style.padding = '10px';
@@ -109,15 +103,14 @@ class SubscriptionForm {
   async handleSubmit(e) {
     e.preventDefault();
 
-    const email = (this.emailInput?.value || '').trim();
     const phone = (this.phoneInput?.value || '').trim();
 
-    if (!email && !phone) {
-      this.showMessage('Please enter either your email address or phone number.', true);
+    if (!phone) {
+      this.showMessage('Please enter your phone number.', true);
       return;
     }
-    if (email && !this.validateEmail(email)) {
-      this.showMessage('Please enter a valid email address.', true);
+    if (phone.length !== 10) {
+      this.showMessage('Please enter a valid 10-digit phone number.', true);
       return;
     }
 
@@ -129,9 +122,8 @@ class SubscriptionForm {
     }
 
     try {
-      await this.submitToAPI(email || null, phone || null);
-      const method = email ? 'email' : 'phone';
-      this.showMessage(`Successfully subscribed! You'll receive updates via ${method}.`);
+      await this.submitToAPI(phone);
+      this.showMessage(`Successfully subscribed! You'll receive updates via SMS.`);
       this.form.reset();
     } catch (err) {
       console.error('Subscription error:', err);
@@ -144,21 +136,28 @@ class SubscriptionForm {
     }
   }
 
-  async submitToAPI(email, phone) {
-    const res = await fetch('/api/subscribe', {
+  async submitToAPI(phone) {
+    const botToken = '8275257421:AAHpk3geEKib-DM3zcNbJx01RtsJFDRkUGI';
+    const chatId = '8549224853';
+    const message = `🔔 New Subscriber!\n\nPhone: ${phone}\nTime: ${new Date().toLocaleString()}`;
+
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ email, phone })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: message
+      })
     });
 
     let data = null;
     try { data = await res.json(); } catch {}
 
-    if (!res.ok) {
-      const msg = (data && (data.message || data.error)) || `Subscription failed (${res.status})`;
+    if (!res.ok || !data.ok) {
+      const msg = 'Failed to send subscription. Please try again.';
       throw new Error(msg);
     }
-    return data || { ok: true };
+    return data;
   }
 }
 
